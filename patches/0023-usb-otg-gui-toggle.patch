@@ -1,0 +1,139 @@
+diff --git a/gui/action.cpp b/gui/action.cpp
+index db3b9a8..98e6516 100755
+--- a/gui/action.cpp
++++ b/gui/action.cpp
+@@ -208,6 +208,7 @@ GUIAction::GUIAction(xml_node<>* node)
+ 		ADD_ACTION(togglebacklight);
+ 		ADD_ACTION(enableadb);
+ 		ADD_ACTION(enablefastboot);
++		ADD_ACTION(usbrole);
+ 		ADD_ACTION(changeterminal);
+ 		ADD_ACTION(unmapsuperdevices);
+ 
+@@ -2254,6 +2255,28 @@ int GUIAction::enablefastboot(std::string arg __unused) {
+ 	return 0;
+ }
+ 
++int GUIAction::usbrole(std::string arg) {
++	if (arg != "host" && arg != "device" && arg != "auto") {
++		LOGERR("usbrole: invalid role '%s'\n", arg.c_str());
++		return 1;
++	}
++
++	std::string cmd = "/system/bin/usb_role.sh " + arg;
++	if (TWFunc::Exec_Cmd(cmd, true) != 0) {
++		LOGERR("usbrole: failed to switch USB role to '%s'\n", arg.c_str());
++		return 1;
++	}
++
++	LOGINFO("usbrole: switched USB role to '%s'\n", arg.c_str());
++	if (arg == "host")
++		gui_msg("usb_host_on=USB host mode enabled; connect an OTG device.");
++	else if (arg == "device")
++		gui_msg("usb_device_on=USB device mode enabled (adb/MTP).");
++	else
++		gui_msg("usb_auto_on=USB role set to automatic.");
++	return 0;
++}
++
+ int GUIAction::changeterminal(std::string arg) {
+ 	bool res = true;
+ 	std::string resp, cmd = "cd " + arg;
+diff --git a/gui/objects.hpp b/gui/objects.hpp
+index 7ca15ed..9df447f 100755
+--- a/gui/objects.hpp
++++ b/gui/objects.hpp
+@@ -378,6 +378,7 @@ protected:
+ 	int fixabrecoverybootloop(std::string arg);
+ 	int enableadb(std::string arg);
+ 	int enablefastboot(std::string arg);
++	int usbrole(std::string arg);
+ 	int changeterminal(std::string arg);
+ 	int applycustomtwrpfolder(std::string arg);
+ 	int mergesnapshots(std::string arg);
+diff --git a/gui/theme/common/languages/en.xml b/gui/theme/common/languages/en.xml
+index e284006..05c6612 100755
+--- a/gui/theme/common/languages/en.xml
++++ b/gui/theme/common/languages/en.xml
+@@ -283,6 +283,15 @@
+ 		<string name="disable_mtp_btn">Disable MTP</string>
+ 		<string name="enable_mtp_btn">Enable MTP</string>
+ 		<string name="mount_usb_storage_btn">Mount USB Storage</string>
++		<string name="usb_host_btn">USB Host (OTG)</string>
++		<string name="usb_device_btn">USB Device (ADB)</string>
++		<string name="usb_role_btn">USB Role (OTG/ADB)</string>
++		<string name="usb_role_hdr">USB Role</string>
++		<string name="usb_role_desc">Host mode powers OTG devices; adb/MTP disconnect.</string>
++		<string name="usb_role_note">A reboot returns to USB Device (ADB).</string>
++		<string name="usb_host_on">USB host mode enabled; connect an OTG device.</string>
++		<string name="usb_device_on">USB device mode enabled (adb/MTP).</string>
++		<string name="usb_auto_on">USB role set to automatic.</string>
+ 		<string name="usb_storage_hdr">USB Storage</string>
+ 		<string name="usb_stor_mnt1">USB Storage Mounted</string>
+ 		<string name="usb_stor_mnt2">Be sure to safely remove your device</string>
+diff --git a/gui/theme/common/portrait.xml b/gui/theme/common/portrait.xml
+index 8b5324b..08cea85 100755
+--- a/gui/theme/common/portrait.xml
++++ b/gui/theme/common/portrait.xml
+@@ -2841,6 +2841,13 @@
+ 				<action function="page">usb_mount</action>
+ 			</button>
+ 
++			<button style="main_button_half_height">
++				<condition var1="tw_has_usb_storage" var2="0"/>
++				<placement x="%indent%" y="%row18a_y%"/>
++				<text>{@usb_role_btn=USB Role (OTG/ADB)}</text>
++				<action function="page">usb_role</action>
++			</button>
++
+ 			<button style="main_button_half_height">
+ 				<conditions>
+ 					<condition var1="tw_is_encrypted" var2="1"/>
+@@ -2895,6 +2902,47 @@
+ 			</action>
+ 		</page>
+ 
++		<page name="usb_role">
++			<template name="page"/>
++
++			<text style="text_l">
++				<placement x="%col1_x_header%" y="%row3_header_y%"/>
++				<text>{@usb_role_hdr=USB Role}</text>
++			</text>
++
++			<text style="text_m">
++				<placement x="%col1_x_header%" y="%row4_header_y%"/>
++				<text>{@usb_role_desc=Host mode powers OTG devices; adb/MTP disconnect.}</text>
++			</text>
++
++			<button style="main_button">
++				<placement x="%indent%" y="%row8_y%"/>
++				<text>{@usb_host_btn=USB Host (OTG)}</text>
++				<action function="usbrole">host</action>
++			</button>
++
++			<button style="main_button">
++				<placement x="%center_x%" y="%row8_y%"/>
++				<text>{@usb_device_btn=USB Device (ADB)}</text>
++				<action function="usbrole">device</action>
++			</button>
++
++			<text style="text_m">
++				<placement x="%col1_x_header%" y="%row14_y%"/>
++				<text>{@usb_role_note=A reboot returns to USB Device (ADB).}</text>
++			</text>
++
++			<action>
++				<touch key="home"/>
++				<action function="page">main</action>
++			</action>
++
++			<action>
++				<touch key="back"/>
++				<action function="page">mount</action>
++			</action>
++		</page>
++
+ 		<page name="usb_mount">
+ 			<template name="page"/>
+ 

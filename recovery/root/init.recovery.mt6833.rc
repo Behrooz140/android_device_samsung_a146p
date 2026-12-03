@@ -52,6 +52,9 @@ on boot
     write /sys/class/leds/vibrator/brightness 0
     # No-op unless the bootloader actually set usb_restrict=1.
     exec_start usb-restrict
+    # usb_notify_layer drops every role event when usb_restrict=1, so follow
+    # the Type-C attach/detach state ourselves (see usb_role_watch.sh).
+    start usb-role-watch
 
 # Read-only boot diagnostics for debugging a failed boot. Harmless in normal
 # use; remove this service and /sbin/twrp-diag.sh once booting is confirmed.
@@ -62,12 +65,20 @@ service twrpdiag /system/bin/sh /sbin/twrp-diag.sh
     group root
     seclabel u:r:recovery:s0
 
-# Lets the Type-C/PD stack choose the role when the bootloader passes
-# usb_restrict=1 (cmode=1). If auto mode fails, force a role for this boot:
-# /system/bin/usb_role.sh device|host from adb or Terminal.
+# Forces musb into peripheral mode only when usb_restrict=1 (see
+# usb_restrict.sh). usb_role_watch.sh can still switch to host later.
 service usb-restrict /system/bin/usb_restrict.sh
     user root
     group root
     seclabel u:r:recovery:s0
     oneshot
+    disabled
+
+# Mirrors the Type-C attach/detach state into musb so OTG works without the
+# Mount -> USB Role button (see usb_role_watch.sh). It stays alive while
+# usb_restrict=1 and idles harmlessly when the kernel handles role switching.
+service usb-role-watch /system/bin/usb_role_watch.sh
+    user root
+    group root
+    seclabel u:r:recovery:s0
     disabled

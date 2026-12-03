@@ -2,16 +2,16 @@
 
 TWRP device tree for Samsung Galaxy A14 5G (`SM-A146P`, codename `a146p`, MediaTek MT6833 / Dimensity 700).
 
-> **Status:** Booted and verified on real hardware. Hardware diagnostics confirm the FT8722 touch driver, fastbootd, reboot scripts, and logical partitions. Build-12 fixed build identity, vibrator and diagnostics. Build-13 puts USB in auto role mode (`cmode=1`) and registers USB disks in TWRP's Mount menu through a sysfs-based `/usb_otg` entry, so OTG no longer needs a manual switch. `/data` decryption is not implemented.
+> **Status:** Booted and verified on real hardware. Hardware diagnostics confirm the FT8722 touch driver, fastbootd, reboot scripts, and logical partitions. Build-12 fixed build identity, vibrator and diagnostics. Build-13 added a sysfs-based `/usb_otg` Mount entry and `cmode=1` (auto), but the entry used the wrong sysfs prefix (`musb-hdrc` instead of `mt_usb`) and `cmode=1` is ignored while the bootloader sets `usb_restrict=1`, so OTG storage still did not appear. The next build fixes both: USB disks are matched under `/devices/platform/mt_usb`, and a Type-C watcher switches the MUSB role and the 5 V boost automatically. This needs a hardware retest. `/data` decryption is not implemented.
 
 ## Latest release
 
-- **Build 10:** https://github.com/Behrooz140/android_device_samsung_a146p/releases/tag/build-10
-- **CI run:** https://github.com/Behrooz140/android_device_samsung_a146p/actions/runs/45763558190
-- **Build commit:** `e6fc6a71b2ac288dbdbec9aebd18ba19fabe9b7c`
-- **recovery.img SHA256:** `6251700c57de9e24b1d0e721aef011d4b3869f7fc8466f36db8a4c92bfd7ea2c`
-- **Odin tar SHA256:** `7a42a9877b40600b7d4a853c5cbb17fcf0e4d0b68641f64d1549f3d131e29ec0`
-- Previous stable: [build-9](https://github.com/Behrooz140/android_device_samsung_a146p/releases/tag/build-9)
+- **Build 13:** https://github.com/Behrooz140/android_device_samsung_a146p/releases/tag/build-13
+- **CI run:** https://github.com/Behrooz140/android_device_samsung_a146p/actions/runs/46049897004
+- **Build commit:** `167c58f2fd10ae5dd637b2838376316c8e4563b5`
+- **recovery.img SHA256:** `01412d5fe8975af0b8c9fcd4f5807e9db714b18b47b76222537f31c75b3624c0`
+- **Odin tar SHA256:** `00783c2330f73968c067955009d39ad92522bc2ddc744f7fd7f2f3ec24e68119`
+- Previous stable: [build-12](https://github.com/Behrooz140/android_device_samsung_a146p/releases/tag/build-12)
 
 ## Device specifications
 
@@ -109,7 +109,7 @@ Never flash `preloader`, `lk`, `tee1`, or `tzar`.
 | ADB sideload | USB-state timeout guard added; detection/cancel behavior still needs hardware retest |
 | `fastbootd` | Enabled; startup with `--fastboot` confirmed on hardware |
 | MTP / ADB | Configfs rules present; adb daemon confirmed running |
-| USB-OTG host | Build-13 sets `cmode=1` (auto) so the Type-C/PD stack picks device vs host; attached USB disks appear as `USB-OTG` in Mount; `usb_role.sh device|host` remains as a manual fallback |
+| USB-OTG host | Next build: a Type-C watcher switches MUSB to host and enables the 5 V boost automatically when an OTG adapter is attached; USB disks appear as `USB-OTG` in Mount and Install → Select Storage. The GUI USB Role button and `usb_role.sh device|host` remain as manual fallbacks |
 | Vibrator | Patched to use `/sys/class/leds/vibrator` (the legacy `timed_output` path does not exist) |
 | `/data` decryption | Not implemented |
 | Backup of logical partitions | Intentionally disabled |
@@ -131,42 +131,105 @@ Never flash `preloader`, `lk`, `tee1`, or `tzar`.
 
 ## Build-13 changes
 
-- `usb_restrict.sh` now sets `cmode=1` (auto) instead of forcing `cmode=3` (device).
-- `twrp.flags` adds a sysfs-based `USB-OTG` storage entry for `musb-hdrc`, with `auto` filesystem detection and wipe/backup disabled.
+- `usb_restrict.sh` set `cmode=1` (auto) instead of forcing `cmode=3` (device).
+- `twrp.flags` added a sysfs-based `USB-OTG` storage entry, with `auto` filesystem detection.
 - `twrp-diag.sh` records all `sdX` devices, their sysfs paths, partitions, USB bus devices and the `usb-storage` driver so a missing OTG mount can be diagnosed.
 - `tools/verify_recovery.py` checks the auto role, the safe OTG entry and the new diagnostics.
 
+Build-13's OTG entry and auto role did not work on hardware; both are corrected in the next build (below).
+
+## OTG storage fix (next build, needs hardware retest)
+
+There were three independent problems:
+
+1. **Wrong sysfs prefix.** `musb_hdrc.ko` registers the glue device from the
+   DTB node `/usb0@0x11200000`, then `musb_probe()` calls
+   `device_rename(..., "mt_usb")`. The MUSB host controller is a child of that
+   device, so USB disks live under
+   `/sys/devices/platform/mt_usb/musb-hdrc/...`, not
+   `/sys/devices/platform/musb-hdrc`. TWRP matches `DEVPATH` and the coldboot
+   `realpath` against the `twrp.flags` prefix, so the old entry never matched
+   and no `USB-OTG` partition was ever added.
+2. **Malformed `twrp.flags` line.** The build-13 line was a 4-token v2 line
+   with semicolon-separated TWRP flags in field 4. TWRP's v2 parser reads field
+   4 as comma-separated mount options and field 5 as the TWRP flags, so
+   `display=`, `storage` and `backup=` were silently ignored.
+3. **`cmode=1` never switches.** The bootloader passes
+   `usb_notify_layer.usb_restrict=1`. Samsung's `usb_notify` then returns early
+   from `reserve_state_check()` before clearing `booting_delay_sec`, so every
+   later VBUS/host event is only stored as a reserve event. The kernel never
+   calls the MUSB role switch, and MUSB stays peripheral. In addition, `cmode`
+   alone does not power the port: the MUSB node has no `vbus-supply`, and the
+   real 5 V boost (the MT6360 charger's `usb-otg-vbus` regulator) is owned by
+   `extcon-mtk-usb` and exposed as `vbus_switch`.
+
+The fix mirrors the a14m behaviour, adapted to A146P:
+
+- `system/etc/twrp.flags` now contains one correct fstab v2 line:
+
+  ```text
+  /devices/platform/mt_usb /usb_otg auto defaults display="USB-OTG",storage,wipeingui,removable,backup=1
+  ```
+
+  The `/devices/` prefix makes TWRP scan `DEVPATH`/`realpath` for matching USB
+  disks whenever they appear; each partitioned disk becomes `/usb_otg-1`,
+  `/usb_otg-2`, ... and a superfloppy disk is mounted directly. `auto` picks
+  vfat/exFAT/NTFS/f2fs/ext4 at mount time. `storage` puts it in **Install →
+  Select Storage** as `USB-OTG`, and `backup=1` allows backups to it.
+- `usb_restrict.sh` forces `cmode=3` only when `usb_restrict=1`, so adb/MTP
+  work at boot.
+- The new `usb_role_watch.sh` service follows the Type-C controller, which is
+  not affected by `usb_restrict`. On `vbus_switch` 0 → 1 (OTG adapter
+  attached) it sets `cmode=2`, forces the boost off then on, and triggers a
+  background SCSI rescan. On 1 → 0 (adapter removed) the port is unpowered
+  and the watcher returns MUSB to `cmode=3` so adb works again. It only acts
+  on a transition, so a manual choice is not undone until the cable changes.
+  Both role scripts only count `sdX` disks below the USB glue device, so the
+  internal UFS LUNs `sda`/`sdb`/`sdc` cannot defeat the rescan retries.
+- `usb_role.sh` performs the same two writes (role + `vbus_switch`) and
+  remains the manual fallback.
+- Patch `0023-usb-otg-gui-toggle` adds **Mount → USB Role (OTG/ADB)** with
+  **USB Host (OTG)** and **USB Device (ADB)** buttons, which call
+  `usb_role.sh`.
+- `twrp-diag.sh` records `cmode`, `usb_restrict`, the `mt_usb`/`musb-hdrc`
+  tree, every `vbus_switch` node, the watcher log, `sdX` partitions, SCSI
+  devices and the relevant dmesg lines.
+
+This has not been tested on hardware yet. The exact `vbus_switch` path is
+expected to be `/sys/devices/platform/extcon_usb/vbus_switch`, with
+`/sys/class/extcon/*/device/vbus_switch` as a fallback.
+
 ## USB-OTG host mode and Mount
 
-The bootloader passes `usb_notify_layer.usb_restrict=1`, and Samsung's
-`usb_notify_layer.ko` enforces it. Build-13 no longer forces `cmode=3`
-(peripheral) at boot; `usb_restrict.sh` sets `cmode=1` (auto) so the Type-C/PD
-stack can choose device vs host from the cable/attachment.
-
-Attached USB storage is discovered through the `musb-hdrc` sysfs entry in
-`system/etc/twrp.flags`. TWRP adds a `USB-OTG` entry to **Mount** only when a
-disk is actually present:
+Plug an OTG adapter with a USB stick into the phone. The Type-C controller
+enables the charger's 5 V boost; `usb_role_watch.sh` sees the `vbus_switch`
+transition, puts MUSB into host mode and rescans SCSI. TWRP then adds the disk
+to **Mount** and to **Install → Select Storage** as `USB-OTG` without any
+button press:
 
 - partitioned USB disk: `/usb_otg-1`, `/usb_otg-2`, ... (one per partition);
 - superfloppy (filesystem directly on the disk): the disk itself;
 - filesystem is detected with `auto` (vfat/exFAT/NTFS/f2fs/ext4);
-- wiping and backup are disabled for this removable entry.
+- the entry is removable, can be wiped from the GUI and can be used as a
+  backup target.
 
 `sda`, `sdb` and `sdc` are internal UFS LUNs; they are deliberately excluded.
-USB disks normally appear as a later `sdX` device (`sdd`, `sde`, ...).
+USB disks normally appear as a later `sdX` device (`sdd`, `sde`, ...). Never
+hardcode `/dev/block/sda1` from the a14m eMMC tree here.
 
-`/system/bin/usb_role.sh` remains as a per-boot fallback:
+Manual fallbacks:
 
 ```sh
-adb shell /system/bin/usb_role.sh host    # cmode 2: OTG devices get 5 V, adb drops
+adb shell /system/bin/usb_role.sh host    # cmode 2 + 5 V: OTG devices, adb drops
 adb shell /system/bin/usb_role.sh auto    # cmode 1: Type-C/PD stack chooses
 adb shell /system/bin/usb_role.sh device  # cmode 3: restore adb/MTP
 adb shell /system/bin/usb_role.sh         # print current cmode
 ```
 
-The same commands work from TWRP's Terminal. Run `host` **before** attaching
-the OTG device if auto mode does not switch. A reboot returns to the auto
-default; this is a session switch, not a persisted setting.
+The same commands are available from the Mount page's **USB Role (OTG/ADB)**
+button or from TWRP's Terminal. When `usb_restrict=1`, a reboot returns to
+device mode through `usb_restrict.sh`; if an OTG adapter is still attached,
+the watcher switches back to host automatically.
 
 ## Diagnostics
 
@@ -181,7 +244,7 @@ Review logs before sharing; `dmesg` may contain device identifiers.
 
 ## Remaining work
 
-1. Hardware retest build-13: auto USB role (PC → adb/MTP, OTG → host), then sideload/cancel, auto-reboot, logical wipe, GSI flash to `system`. Build-12 diagnostics confirmed touch, modules and prop overrides.
+1. Hardware retest the next build: plug/unplug an OTG stick and confirm it appears in **Mount** and **Install → Select Storage** and mounts automatically; also test the GUI USB Role buttons, adb/MTP on the PC, sideload/cancel, auto-reboot, logical wipe and GSI flash to `system`. Build-12 diagnostics confirmed touch, modules and prop overrides.
 2. Confirm exact `super` partition size with `fastboot getvar all` or `lsblk -b`.
 3. Port A146P-specific `/data` decryption only when matching A146P TEE/KeyMint/gatekeeper blobs are available.
 4. `keydata` and `keyrefuge` exist on this variant but are FBE-protected and cannot be mounted in TWRP yet; verify `carrier` and `hidden` separately (they were outside the sampled `by-name` list).

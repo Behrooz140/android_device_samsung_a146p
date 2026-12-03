@@ -242,30 +242,57 @@ def main():
           "/sys/bus/usb/devices" in diag and "readlink -f" in diag)
     check("diag covers all sdX block devices, not only UFS boot LUNs",
           "/sys/block/sd*" in diag)
+    check("diag records USB role, vbus_switch and watcher log",
+          "usb_role_watch.log" in diag and
+          "/sys/devices/platform/extcon_usb/vbus_switch" in diag and
+          "/proc/partitions" in diag)
     twrp_flags = entries.get("system/etc/twrp.flags", (0, b""))[1].decode(
         "utf-8", "replace")
     otg_lines = [ln for ln in twrp_flags.splitlines()
                  if ln.strip() and not ln.lstrip().startswith("#")]
     check("twrp.flags defines one active USB-OTG sysfs entry",
           len(otg_lines) == 1 and
-          otg_lines[0].startswith("/devices/platform/musb-hdrc /usb_otg auto ") and
+          otg_lines[0].startswith(
+              "/devices/platform/mt_usb /usb_otg auto defaults ") and
+          'display="USB-OTG"' in otg_lines[0] and
           "storage" in otg_lines[0] and "removable" in otg_lines[0] and
-          "canbewiped=0" in otg_lines[0] and "backup=0" in otg_lines[0],
+          "wipeingui" in otg_lines[0] and "backup=1" in otg_lines[0],
+          "; ".join(otg_lines) if otg_lines else "no active entry")
+    check("twrp.flags USB-OTG uses v2 comma flags, not semicolons",
+          len(otg_lines) == 1 and ";" not in otg_lines[0] and
+          otg_lines[0].count(" ") >= 4,
           "; ".join(otg_lines) if otg_lines else "no active entry")
     check("twrp.flags no longer points OTG at internal UFS LUNs",
           not any("/dev/block/sda1" in ln or "/dev/block/sdb1" in ln
                   for ln in otg_lines))
+    check("twrp.flags does not use the pre-rename musb-hdrc path",
+          not any("/devices/platform/musb-hdrc" in ln for ln in otg_lines))
     check("diag refreshes persisted SAVED-TO.txt after writing destination",
           "cp -f \"$LOG/SAVED-TO.txt\" \"$saved_dir/SAVED-TO.txt\"" in diag)
     usb_role = entries.get("system/bin/usb_role.sh", (0, b""))[1]
     check("usb_role script supports host/device/auto",
           all(word in usb_role for word in (b"host", b"device", b"auto")))
+    check("usb_role drives the a146p extcon vbus_switch",
+          b"/sys/devices/platform/extcon_usb/vbus_switch" in usb_role)
+    usb_role_watch = entries.get("system/bin/usb_role_watch.sh", (0, b""))[1]
+    check("usb_role_watch mirrors the Type-C vbus into cmode",
+          b"vbus_switch" in usb_role_watch and
+          b"/sys/class/udc/musb-hdrc/device/cmode" in usb_role_watch and
+          b'echo 2 > "$CMODE"' in usb_role_watch and
+          b'echo 3 > "$CMODE"' in usb_role_watch)
+    check("role scripts ignore internal UFS LUNs when detecting USB disks",
+          b"/mt_usb/" in usb_role and b"/mt_usb/" in usb_role_watch and
+          b"$4 ~ /^sd/" not in usb_role_watch and
+          b"grep -q sd" not in usb_role_watch)
     usb_restrict = entries.get("system/bin/usb_restrict.sh", (0, b""))[1]
-    check("usb_restrict uses auto cmode=1 (no forced device mode)",
-          b'echo 1 > "$CMODE"' in usb_restrict and
-          b'echo 3 > "$CMODE"' not in usb_restrict)
+    check("usb_restrict forces cmode=3 only when usb_restrict=1",
+          b'echo 3 > "$CMODE"' in usb_restrict and
+          b'echo 1 > "$CMODE"' not in usb_restrict)
     check("init rc defines usb-restrict service",
           "service usb-restrict" in initrc)
+    check("init rc defines and starts usb-role-watch",
+          "service usb-role-watch" in initrc and
+          "start usb-role-watch" in initrc)
     check("init rc imports Samsung rc",
           "import /init.recovery.samsung.rc" in initrc)
     check("init rc configfs USB rules", "sys.usb.configfs" in initrc)
@@ -274,7 +301,7 @@ def main():
         "init", "default.prop", "system/etc/twrp.flags",
         "system/etc/recovery.fstab", "init.recovery.samsung.rc",
         "sbin/twrp-diag.sh", "system/bin/usb_restrict.sh",
-        "system/bin/usb_role.sh",
+        "system/bin/usb_role.sh", "system/bin/usb_role_watch.sh",
     )
     missing_entries = [name for name in required if name not in entries]
     check("all %d required recovery entries present" % len(required),

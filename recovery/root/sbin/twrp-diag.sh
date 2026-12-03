@@ -67,15 +67,31 @@ sleep 20
   echo "== mounts =="
   cat /proc/mounts 2>/dev/null
   echo
-  echo "== USB role =="
+  echo "== USB role / OTG =="
   echo "-- cmode: $(cat /sys/class/udc/musb-hdrc/device/cmode 2>/dev/null)"
   echo "-- usb_restrict: $(cat /sys/module/usb_notify_layer/parameters/usb_restrict 2>/dev/null)"
-  echo "-- OTG host switch: /system/bin/usb_role.sh host (device|auto)"
+  echo "-- glue device: /sys/devices/platform/mt_usb -> $(readlink -f /sys/devices/platform/mt_usb 2>/dev/null)"
+  echo "-- musb child: $(ls -d /sys/devices/platform/mt_usb/musb-hdrc* 2>/dev/null | tr '\n' ' ')"
+  echo "-- vbus_switch nodes"
+  for f in /sys/devices/platform/extcon_usb/vbus_switch \
+           /sys/class/extcon/*/device/vbus_switch \
+           /sys/class/extcon/*/vbus_switch; do
+    [ -r "$f" ] || continue
+    echo "-- $f: $(cat "$f" 2>/dev/null | tr -d ' \t\r\n')"
+  done
+  echo "-- usb_role_watch log"
+  cat /tmp/usb_role_watch.log 2>/dev/null
   for f in /sys/class/typec/*/data_role /sys/class/typec/*/power_role \
-           /sys/class/extcon/*/state; do
+           /sys/class/typec/*/port_type /sys/class/extcon/*/state; do
     [ -r "$f" ] || continue
     echo "-- $f: $(cat "$f" 2>/dev/null | tr '\n' ' ')"
   done
+  echo "-- /proc/partitions"
+  cat /proc/partitions 2>/dev/null
+  echo "-- SCSI devices: $(ls /sys/class/scsi_device 2>/dev/null | tr '\n' ' ')"
+  echo "-- dmesg usb role"
+  dmesg 2>/dev/null | grep -iE 'usb_notify|usb_role_watch|extcon_usb|Type-C plug|cmode|host_id|usb_port_detach|usb-storage|uas|scsi|sd [0-9]|new (high|full|super)-speed USB device' | tail -80
+  echo "-- OTG host switch: /system/bin/usb_role.sh host (device|auto)"
   echo
   echo "== vibrator (read-only) =="
   echo "-- active trigger: $(tr ' ' '\n' < /sys/class/leds/vibrator/trigger 2>/dev/null | grep -E '^\[.*\]$' | tr -d '[]')"
@@ -94,7 +110,7 @@ sleep 20
   getprop 2>/dev/null | grep -iE 'ro\.hardware|sys\.usb|ro\.boot|servicemanager|twrp' | head -80
   echo
   echo "== filtered kernel log (boot / display / touch / storage) =="
-  dmesg 2>/dev/null | grep -iE 'panic|oops|fatal|init:|recovery|panel|drm|himax|touch|input:|i2c|ufs|mmc|functionfs|musb|regulator' | tail -250
+  dmesg 2>/dev/null | grep -iE 'panic|oops|fatal|init:|recovery|panel|drm|himax|touch|input:|i2c|ufs|mmc|functionfs|musb|extcon|usb_notify|usb-storage|scsi|regulator' | tail -250
   echo
   echo "== kernel log tail =="
   dmesg 2>/dev/null | tail -150

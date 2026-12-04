@@ -1,5 +1,5 @@
 diff --git a/partition.cpp b/partition.cpp
-index 184cb16..96f48f4 100755
+index 184cb16..3575622 100755
 --- a/partition.cpp
 +++ b/partition.cpp
 @@ -657,6 +657,21 @@ bool TWPartition::Process_Fstab_Line(const char *fstab_line, bool Display_Error,
@@ -43,3 +43,23 @@ index 184cb16..96f48f4 100755
  		part->Primary_Block_Device = item;
  		part->Wildcard_Block_Device = false;
  		part->Is_SubPartition = true;
+@@ -3196,6 +3264,19 @@ void TWPartition::Find_Actual_Block_Device(void) {
+ 				Is_Present = true;
+ 				Can_Be_Mounted = true;
+ 				Actual_Block_Device = Dev;
++				if (!Sysfs_Entry.empty()) {
++					// A superfloppy has no partition table, so there are no
++					// wildcard subpartitions to expose. Restore the parent as
++					// the real USB storage entry in that case.
++					Is_Storage = true;
++					Can_Be_Wiped = true;
++					Wipe_Available_in_GUI = true;
++					Can_Be_Backed_Up = true;
++					if (!Storage_Name.empty()) {
++						Display_Name = Storage_Name;
++						Backup_Display_Name = Storage_Name;
++					}
++				}
+ 			}
+ 		}
+ 		return;

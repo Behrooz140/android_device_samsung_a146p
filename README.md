@@ -218,8 +218,9 @@ subpartitions do not inherit `backup=1`. Patch `0024` keeps the
 `display="USB-OTG"` name for the first hotplugged disk (`USB-OTG`, with
 `USB-OTG 2`, `USB-OTG 3`, ... for any additional disks), hides the empty
 placeholder from Mount / Select Storage, and makes the real USB partitions
-removable, wipeable and backup-capable. This needs a retest in the next
-build.
+removable, wipeable and backup-capable. A superfloppy stick (no partition
+table) keeps the parent entry visible as `USB-OTG` instead of being hidden.
+This needs a retest in the next build.
 
 ## USB-OTG host mode and Mount
 

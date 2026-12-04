@@ -2,16 +2,17 @@
 
 TWRP device tree for Samsung Galaxy A14 5G (`SM-A146P`, codename `a146p`, MediaTek MT6833 / Dimensity 700).
 
-> **Status:** Booted and verified on real hardware. Hardware diagnostics confirm the FT8722 touch driver, fastbootd, reboot scripts, and logical partitions. Build-12 fixed build identity, vibrator and diagnostics. Build-13 added a sysfs-based `/usb_otg` Mount entry and `cmode=1` (auto), but the entry used the wrong sysfs prefix (`musb-hdrc` instead of `mt_usb`) and `cmode=1` is ignored while the bootloader sets `usb_restrict=1`, so OTG storage still did not appear. **Build-16 fixed both:** USB disks are matched under `/devices/platform/mt_usb`, and a Type-C watcher switches the MUSB role and the 5 V boost automatically; a GUI USB Role page remains as a fallback. A build-16 hardware test confirmed automatic attach, enumeration and exFAT mount. **Build-18** added patch `0024`, which renamed the stick to `USB-OTG` and hid the empty `Storage` entry in **Mount**, but that build accidentally left the real USB partition without the `Is_Storage` flag, so it was still missing from **Install → Select Storage**. **Build-19** fixes that: the wildcard USB partitions are now marked as storage and appear as `USB-OTG` in both lists. The fix still needs a hardware retest. `/data` decryption is not implemented.
+> **Status:** Booted and verified on real hardware. Hardware diagnostics confirm the FT8722 touch driver, fastbootd, reboot scripts, and logical partitions. Build-12 fixed build identity, vibrator and diagnostics. Build-13 added a sysfs-based `/usb_otg` Mount entry and `cmode=1` (auto), but the entry used the wrong sysfs prefix (`musb-hdrc` instead of `mt_usb`) and `cmode=1` is ignored while the bootloader sets `usb_restrict=1`, so OTG storage still did not appear. **Build-16 fixed both:** USB disks are matched under `/devices/platform/mt_usb`, and a Type-C watcher switches the MUSB role and the 5 V boost automatically; a GUI USB Role page remains as a fallback. A build-16 hardware test confirmed automatic attach, enumeration and exFAT mount. **Build-18** added patch `0024`, which renamed the stick to `USB-OTG` and hid the empty `Storage` entry in **Mount**, but that build accidentally left the real USB partition without the `Is_Storage` flag, so it was still missing from **Install → Select Storage**. **Build-19** fixed that in code: the wildcard USB partitions are marked as storage. However, the log supplied after the build-19 test still showed the build-18 flag set, and the published build-19 binary was verified to set the new flags, so that boot was still running the previous image. **Build-20** keeps the fix and adds an unmistakable `a146p-otgfix` version tag plus a `USB-OTG: storage fix active` log line, so every test log identifies its build. The fix still needs a successful hardware retest. `/data` decryption is not implemented.
 
 ## Latest release
 
-- **Build 19:** https://github.com/Behrooz140/android_device_samsung_a146p/releases/tag/build-19
-- **CI run:** https://github.com/Behrooz140/android_device_samsung_a146p/actions/runs/47335242741
-- **Build commit:** `ba68d1fd93fd564258b5800b4982efccfb8c1cbf`
-- **recovery.img SHA256:** `e6b10b7b2bb66486406140e1f423f811555522672f9c7b7190a31250a6789d88`
-- **Odin tar SHA256:** `7f2d93b34b1e4896197116d1523623f2f49cc7c6d9dc5ad74c72b8f6767fa9e0`
-- Previous stable: [build-18](https://github.com/Behrooz140/android_device_samsung_a146p/releases/tag/build-18)
+- **Build 20:** https://github.com/Behrooz140/android_device_samsung_a146p/releases/tag/build-20
+- **CI run:** https://github.com/Behrooz140/android_device_samsung_a146p/actions/runs/47347717966
+- **Build commit:** `b7bd16fb161916cd3ac81db3c4c8761939f2592c`
+- **Build tag:** `3.7.1_12-a146p-otgfix`
+- **recovery.img SHA256:** `87553efbd7ae7f10f638d6738deebb7ead3cad51af131ec688c2e3ff36f954b3`
+- **Odin tar SHA256:** `303d26d003a7312e193747b8b25179352b0a591bfc5f61a04a934077aa725522`
+- Previous stable: [build-19](https://github.com/Behrooz140/android_device_samsung_a146p/releases/tag/build-19)
 
 ## Device specifications
 
@@ -109,7 +110,7 @@ Never flash `preloader`, `lk`, `tee1`, or `tzar`.
 | ADB sideload | USB-state timeout guard added; detection/cancel behavior still needs hardware retest |
 | `fastbootd` | Enabled; startup with `--fastboot` confirmed on hardware |
 | MTP / ADB | Configfs rules present; adb daemon confirmed running |
-| USB-OTG host | Build-16: a Type-C watcher switches MUSB to host and enables the 5 V boost automatically when an OTG adapter is attached. Build-19 fixes the GUI so the stick appears as `USB-OTG` in **Mount** and **Install → Select Storage**, with no empty `Storage` entry. The GUI USB Role button and `usb_role.sh device|host` remain as manual fallbacks. Build-16 hardware test confirmed auto attach/mount; the build-19 storage-list fix needs a retest |
+| USB-OTG host | Build-16: a Type-C watcher switches MUSB to host and enables the 5 V boost automatically when an OTG adapter is attached. Build-19 fixed the GUI code so the stick appears as `USB-OTG` in **Mount** and **Install → Select Storage**, with no empty `Storage` entry; build-20 isolates that fix and tags itself `a146p-otgfix` for an unambiguous retest. The GUI USB Role button and `usb_role.sh device|host` remain as manual fallbacks. Build-16 hardware test confirmed auto attach/mount; the storage-list fix needs a retest on build-20 |
 | Vibrator | Patched to use `/sys/class/leds/vibrator` (the legacy `timed_output` path does not exist) |
 | `/data` decryption | Not implemented |
 | Backup of logical partitions | Intentionally disabled |
@@ -195,7 +196,7 @@ The fix mirrors the a14m behaviour, adapted to A146P:
   tree, every `vbus_switch` node, the watcher log, `sdX` partitions, SCSI
   devices and the relevant dmesg lines.
 
-Build-16 confirmed automatic attach, enumeration and mount on hardware; the GUI label issue found in that test is addressed by patch `0024` (below), which build-19 completes. The exact `vbus_switch` path is
+Build-16 confirmed automatic attach, enumeration and mount on hardware; the GUI label issue found in that test is addressed by patch `0024` (below), which builds 19 and 20 complete. The exact `vbus_switch` path is
 expected to be `/sys/devices/platform/extcon_usb/vbus_switch`, with
 `/sys/class/extcon/*/device/vbus_switch` as a fallback.
 
@@ -230,6 +231,14 @@ so `/usb_otg-1` was never offered as a storage target. Build-19 corrects the
 inherit rule: subpartitions of a `/devices/` sysfs parent are explicitly
 marked `Is_Storage`/`Can_Be_Backed_Up`/wipeable, while the parent stays
 hidden. Build-19 includes this patch and still needs a hardware retest.
+
+The build-19 test log was then inspected: `/usb_otg-1` still carried only
+`Can_Be_Mounted Is_SubPartition Removable IsPresent`, exactly the build-18
+flag set. Extracting `system/bin/recovery` from both release ramdisks
+confirmed that build-19 sets the extra flags and build-18 does not, so that
+boot predated the fix. Build-20 includes the same patch, logs
+`USB-OTG: storage fix active for '/usb_otg-1'`, and reports
+`3.7.1_12-a146p-otgfix`; both make the running build obvious in the next log.
 
 ## USB-OTG host mode and Mount
 
@@ -276,7 +285,7 @@ Review logs before sharing; `dmesg` may contain device identifiers.
 
 ## Remaining work
 
-1. Hardware retest build-19: plug/unplug an OTG stick and confirm it appears as **USB-OTG** in **Mount** and **Install → Select Storage** (three entries only: Internal Storage, MicroSD, USB-OTG) and mounts automatically; also test the GUI USB Role buttons, adb/MTP on the PC, sideload/cancel, auto-reboot, logical wipe and GSI flash to `system`. Build-12 diagnostics confirmed touch, modules and prop overrides.
+1. Hardware retest build-20: confirm the version reads `3.7.1_12-a146p-otgfix` and `recovery.log` contains `USB-OTG: storage fix active for '/usb_otg-1'`, then plug/unplug an OTG stick and confirm it appears as **USB-OTG** in **Mount** and **Install → Select Storage** (three entries only: Internal Storage, MicroSD, USB-OTG) and mounts automatically; also test the GUI USB Role buttons, adb/MTP on the PC, sideload/cancel, auto-reboot, logical wipe and GSI flash to `system`. Build-12 diagnostics confirmed touch, modules and prop overrides.
 2. Confirm exact `super` partition size with `fastboot getvar all` or `lsblk -b`.
 3. Port A146P-specific `/data` decryption only when matching A146P TEE/KeyMint/gatekeeper blobs are available.
 4. `keydata` and `keyrefuge` exist on this variant but are FBE-protected and cannot be mounted in TWRP yet; verify `carrier` and `hidden` separately (they were outside the sampled `by-name` list).

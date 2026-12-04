@@ -269,6 +269,9 @@ def main():
           not any("/devices/platform/musb-hdrc" in ln for ln in otg_lines))
     check("diag refreshes persisted SAVED-TO.txt after writing destination",
           "cp -f \"$LOG/SAVED-TO.txt\" \"$saved_dir/SAVED-TO.txt\"" in diag)
+    recovery_bin = entries.get("system/bin/recovery", (0, b""))[1]
+    check("recovery binary carries patch 0024 (USB-OTG storage fix)",
+          b"USB-OTG: storage fix active for" in recovery_bin)
     usb_role = entries.get("system/bin/usb_role.sh", (0, b""))[1]
     check("usb_role script supports host/device/auto",
           all(word in usb_role for word in (b"host", b"device", b"auto")))

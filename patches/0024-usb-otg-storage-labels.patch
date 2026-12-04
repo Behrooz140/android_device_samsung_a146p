@@ -1,0 +1,45 @@
+diff --git a/partition.cpp b/partition.cpp
+index 184cb16..96f48f4 100755
+--- a/partition.cpp
++++ b/partition.cpp
+@@ -657,6 +657,21 @@ bool TWPartition::Process_Fstab_Line(const char *fstab_line, bool Display_Error,
+ 		}
+ 	}
+ 
++	// A /devices/ sysfs entry is only a placeholder for block devices that
++	// show up later through uevent; it has no block device of its own. Hide
++	// it from Mount / Select Storage so it does not appear as an empty
++	// "Storage" entry next to the real USB disk. The wildcard subpartitions
++	// created by Find_Wildcard_Block_Devices() are the real storage entries.
++	// Keep Storage_Name intact so those subpartitions inherit "USB-OTG".
++	if (!Sysfs_Entry.empty() && Primary_Block_Device.empty()) {
++		Is_Storage = false;
++		Is_Settings_Storage = false;
++		Can_Be_Mounted = false;
++		Can_Be_Wiped = false;
++		Wipe_Available_in_GUI = false;
++		Can_Be_Backed_Up = false;
++	}
++
+ 	if (Mount_Point == "/persist" && Can_Be_Mounted) {
+ 		bool mounted = Is_Mounted();
+ 		if (mounted || Mount(false)) {
+@@ -3154,9 +3214,17 @@ bool TWPartition::Find_Wildcard_Block_Devices(const string& Device) {
+ 		sprintf(buffer, "%s %s-%i auto defaults defaults", item.c_str(), Mount_Point.c_str(), ++mount_point_index);
+ 		part->Process_Fstab_Line(buffer, false, NULL);
+ 		char display[MAX_FSTAB_LINE_LENGTH];
+-		sprintf(display, "%s %i", Storage_Name.c_str(), mount_point_index);
++		if (!Sysfs_Entry.empty() && mount_point_index == 1) {
++			// Keep the custom name from twrp.flags (USB-OTG) for the first
++			// hotplugged disk instead of TWRP's generic "Storage 1".
++			// Additional disks keep numbered suffixes to stay distinct.
++			snprintf(display, sizeof(display), "%s", Storage_Name.c_str());
++		} else {
++			snprintf(display, sizeof(display), "%s %i", Storage_Name.c_str(), mount_point_index);
++		}
+ 		part->Storage_Name = display;
+ 		part->Display_Name = display;
++		part->Backup_Display_Name = display;
+ 		part->Primary_Block_Device = item;
+ 		part->Wildcard_Block_Device = false;
+ 		part->Is_SubPartition = true;

@@ -2,7 +2,7 @@
 
 TWRP device tree for Samsung Galaxy A14 5G (`SM-A146P`, codename `a146p`, MediaTek MT6833 / Dimensity 700).
 
-> **Status:** Booted and verified on real hardware. Hardware diagnostics confirm the FT8722 touch driver, fastbootd, reboot scripts, and logical partitions. Build-12 fixed build identity, vibrator and diagnostics. Build-13 added a sysfs-based `/usb_otg` Mount entry and `cmode=1` (auto), but the entry used the wrong sysfs prefix (`musb-hdrc` instead of `mt_usb`) and `cmode=1` is ignored while the bootloader sets `usb_restrict=1`, so OTG storage still did not appear. **Build-16 fixes both:** USB disks are matched under `/devices/platform/mt_usb`, and a Type-C watcher switches the MUSB role and the 5 V boost automatically; a GUI USB Role page remains as a fallback. This still needs a hardware retest. `/data` decryption is not implemented.
+> **Status:** Booted and verified on real hardware. Hardware diagnostics confirm the FT8722 touch driver, fastbootd, reboot scripts, and logical partitions. Build-12 fixed build identity, vibrator and diagnostics. Build-13 added a sysfs-based `/usb_otg` Mount entry and `cmode=1` (auto), but the entry used the wrong sysfs prefix (`musb-hdrc` instead of `mt_usb`) and `cmode=1` is ignored while the bootloader sets `usb_restrict=1`, so OTG storage still did not appear. **Build-16 fixed both:** USB disks are matched under `/devices/platform/mt_usb`, and a Type-C watcher switches the MUSB role and the 5 V boost automatically; a GUI USB Role page remains as a fallback. A build-16 hardware test confirmed automatic attach, enumeration and exFAT mount; the remaining GUI labels (`Storage 1` plus an empty `Storage` entry) are fixed by patch `0024` in the next build. `/data` decryption is not implemented.
 
 ## Latest release
 
@@ -109,7 +109,7 @@ Never flash `preloader`, `lk`, `tee1`, or `tzar`.
 | ADB sideload | USB-state timeout guard added; detection/cancel behavior still needs hardware retest |
 | `fastbootd` | Enabled; startup with `--fastboot` confirmed on hardware |
 | MTP / ADB | Configfs rules present; adb daemon confirmed running |
-| USB-OTG host | Build-16: a Type-C watcher switches MUSB to host and enables the 5 V boost automatically when an OTG adapter is attached; USB disks appear as `USB-OTG` in Mount and Install → Select Storage. The GUI USB Role button and `usb_role.sh device|host` remain as manual fallbacks (hardware retest pending) |
+| USB-OTG host | Build-16: a Type-C watcher switches MUSB to host and enables the 5 V boost automatically when an OTG adapter is attached; USB disks appear as `USB-OTG` in Mount and Install → Select Storage. The GUI USB Role button and `usb_role.sh device|host` remain as manual fallbacks. Build-16 hardware test confirmed auto attach/mount; labels are fixed in the next build |
 | Vibrator | Patched to use `/sys/class/leds/vibrator` (the legacy `timed_output` path does not exist) |
 | `/data` decryption | Not implemented |
 | Backup of logical partitions | Intentionally disabled |
@@ -195,9 +195,31 @@ The fix mirrors the a14m behaviour, adapted to A146P:
   tree, every `vbus_switch` node, the watcher log, `sdX` partitions, SCSI
   devices and the relevant dmesg lines.
 
-This has not been tested on hardware yet. The exact `vbus_switch` path is
+Build-16 confirmed automatic attach, enumeration and mount on hardware; the GUI label issue found in that test is fixed by patch `0024` in the next build (below). The exact `vbus_switch` path is
 expected to be `/sys/devices/platform/extcon_usb/vbus_switch`, with
 `/sys/class/extcon/*/device/vbus_switch` as a fallback.
+
+## Build-16 hardware test
+
+With an OTG stick attached, the build-16 diagnostics showed:
+
+- `usb_restrict=1`, `cmode=2`, `vbus_switch=1`, watcher log
+  `host: cmode=2 vbus=1`; Type-C reported `[host]` / `[source]`.
+- `sdd` appeared under `/devices/platform/mt_usb/musb-hdrc/usb1/...`,
+  `/usb_otg-1` was mounted automatically with `exfat-fuse`
+  (59118 MB, 31102 MB free) and files were written to it.
+
+Two GUI issues remained: the disk was named **Storage 1** and an empty
+**Storage** entry was listed as well (four entries in Select Storage).
+Cause: TWRP's `Translate_Partition_Display_Names()` renames every
+`/devices/` sysfs entry to `Storage`; the sysfs parent itself is exposed
+as a storage entry even though it has no block device; and wildcard
+subpartitions do not inherit `backup=1`. Patch `0024` keeps the
+`display="USB-OTG"` name for the first hotplugged disk (`USB-OTG`, with
+`USB-OTG 2`, `USB-OTG 3`, ... for any additional disks), hides the empty
+placeholder from Mount / Select Storage, and makes the real USB partitions
+removable, wipeable and backup-capable. This needs a retest in the next
+build.
 
 ## USB-OTG host mode and Mount
 

@@ -24,7 +24,7 @@ index 184cb16..14bc720 100755
  	if (Mount_Point == "/persist" && Can_Be_Mounted) {
  		bool mounted = Is_Mounted();
  		if (mounted || Mount(false)) {
-@@ -3154,18 +3169,38 @@ bool TWPartition::Find_Wildcard_Block_Devices(const string& Device) {
+@@ -3154,18 +3169,39 @@ bool TWPartition::Find_Wildcard_Block_Devices(const string& Device) {
  		sprintf(buffer, "%s %s-%i auto defaults defaults", item.c_str(), Mount_Point.c_str(), ++mount_point_index);
  		part->Process_Fstab_Line(buffer, false, NULL);
  		char display[MAX_FSTAB_LINE_LENGTH];
@@ -59,6 +59,7 @@ index 184cb16..14bc720 100755
 +			part->Can_Be_Wiped = true;
 +			part->Wipe_Available_in_GUI = true;
 +			part->Can_Be_Backed_Up = true;
++			LOGINFO("USB-OTG: storage fix active for '%s'\n", part->Mount_Point.c_str());
 +		} else {
 +			part->Is_Storage = Is_Storage;
 +			part->Can_Be_Mounted = true;
@@ -69,7 +70,7 @@ index 184cb16..14bc720 100755
  		part->Find_Actual_Block_Device();
  		part->Update_Size(false);
  		Has_SubPartition = true;
-@@ -3196,6 +3231,19 @@ void TWPartition::Find_Actual_Block_Device(void) {
+@@ -3196,6 +3232,19 @@ void TWPartition::Find_Actual_Block_Device(void) {
  				Is_Present = true;
  				Can_Be_Mounted = true;
  				Actual_Block_Device = Dev;

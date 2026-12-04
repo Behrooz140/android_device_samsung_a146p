@@ -174,7 +174,7 @@ TW_THEME := portrait_hdpi
 TW_CUSTOM_CLOCK_POS := 280
 # Extra locale data is several MiB and the recovery partition is only 40 MiB.
 TW_EXTRA_LANGUAGES := false
-TW_DEVICE_VERSION := a146p
+TW_DEVICE_VERSION := a146p-otgfix
 TW_SCREEN_BLANK_ON_BOOT := true
 TW_NO_SCREEN_BLANK := true
 TW_INPUT_BLACKLIST := "hbtp_vm"

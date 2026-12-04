@@ -6,12 +6,12 @@ TWRP device tree for Samsung Galaxy A14 5G (`SM-A146P`, codename `a146p`, MediaT
 
 ## Latest release
 
-- **Build 18:** https://github.com/Behrooz140/android_device_samsung_a146p/releases/tag/build-18
-- **CI run:** https://github.com/Behrooz140/android_device_samsung_a146p/actions/runs/47318778188
-- **Build commit:** `b266bbc849e4a0cc3c7a020f2f23ca77fa89b662`
-- **recovery.img SHA256:** `b81bfdc54b23413d9b823f7e3d24a75c51e66fa4b303ca32869933d03585963f`
-- **Odin tar SHA256:** `929b5ca1b4c6487dad7e12df38017ef9c88f81f1d6d07c290e847f3231ce4b4a`
-- Previous stable: [build-16](https://github.com/Behrooz140/android_device_samsung_a146p/releases/tag/build-16)
+- **Build 19:** https://github.com/Behrooz140/android_device_samsung_a146p/releases/tag/build-19
+- **CI run:** https://github.com/Behrooz140/android_device_samsung_a146p/actions/runs/47335242741
+- **Build commit:** `ba68d1fd93fd564258b5800b4982efccfb8c1cbf`
+- **recovery.img SHA256:** `e6b10b7b2bb66486406140e1f423f811555522672f9c7b7190a31250a6789d88`
+- **Odin tar SHA256:** `7f2d93b34b1e4896197116d1523623f2f49cc7c6d9dc5ad74c72b8f6767fa9e0`
+- Previous stable: [build-18](https://github.com/Behrooz140/android_device_samsung_a146p/releases/tag/build-18)
 
 ## Device specifications
 
